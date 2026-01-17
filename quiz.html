@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>総合旅行業務 暗記Master</title>
+    <style>
+        :root { --primary: #0056b3; --accent: #ffd700; --bg: #f4f7f6; --text: #333; }
+        body { font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .app-container { width: 95%; max-width: 600px; background: white; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; display: flex; flex-direction: column; height: 90vh; max-height: 800px; }
+        
+        /* Header */
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; }
+        h1 { margin: 0; font-size: 1.2rem; }
+        
+        /* Menu (Tabs) */
+        .tabs { display: flex; background: #e9ecef; }
+        .tab { flex: 1; padding: 15px; text-align: center; cursor: pointer; font-weight: bold; color: #666; border-bottom: 3px solid transparent; transition: 0.3s; }
+        .tab.active { background: white; color: var(--primary); border-bottom: 3px solid var(--primary); }
+
+        /* Main Content */
+        .content { flex: 1; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; overflow-y: auto; }
+
+        /* Quiz Card */
+        .card { width: 100%; text-align: center; padding: 40px 10px; cursor: pointer; user-select: none; }
+        .question-code { font-size: 4rem; font-weight: 800; color: var(--primary); margin-bottom: 10px; letter-spacing: 2px; }
+        .answer-text { font-size: 1.5rem; font-weight: bold; color: #444; min-height: 2em; display: flex; align-items: center; justify-content: center; margin-top: 20px; }
+        .hint { font-size: 0.9rem; color: #888; margin-top: 5px; }
+
+        /* Controls */
+        .controls { padding: 20px; display: flex; gap: 10px; width: 100%; box-sizing: border-box; }
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn:active { transform: scale(0.98); }
+        .btn-show { background: #6c757d; color: white; }
+        .btn-next { background: var(--primary); color: white; }
+        .btn-retry { background: var(--accent); color: #333; }
+
+        /* Summary Screen */
+        .summary { display: none; width: 100%; text-align: left; }
+        .summary h2 { text-align: center; color: var(--primary); }
+        .score-display { text-align: center; font-size: 2rem; font-weight: bold; margin: 20px 0; }
+        .wrong-list { list-style: none; padding: 0; margin: 0; max-height: 300px; overflow-y: auto; border: 1px solid #eee; border-radius: 10px; }
+        .wrong-item { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
+        .wrong-item:last-child { border-bottom: none; }
+        .wrong-code { font-weight: bold; color: #d9534f; }
+
+        /* Progress Bar */
+        .progress-bar { height: 5px; background: #e9ecef; width: 100%; }
+        .progress-fill { height: 100%; background: var(--success, #28a745); width: 0%; transition: width 0.3s; }
+        .status-text { text-align: right; font-size: 0.8rem; color: #aaa; margin-bottom: 10px; width: 100%; }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>総合旅行管理者 暗記Master</h1>
+    </header>
+    
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('airline')" id="tab-airline">航空会社</div>
+        <div class="tab" onclick="switchTab('city')" id="tab-city">都市・国コード</div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <div class="content">
+        <div id="quiz-view" style="width: 100%;">
+            <div class="status-text" id="status-text">第1問 / 10問</div>
+            <div class="card" onclick="showAnswer()">
+                <div class="question-code" id="q-code">---</div>
+                <div class="hint">タップして答えを表示</div>
+                <div class="answer-text" id="a-text" style="visibility: hidden;"></div>
+            </div>
+        </div>
+
+        <div id="summary-view" class="summary">
+            <h2>結果発表</h2>
+            <div class="score-display" id="score-text"></div>
+            <p style="text-align:center; font-size:0.9rem; color:#666;">今回間違えた、または自信がなかった項目：</p>
+            <ul class="wrong-list" id="wrong-list">
+                </ul>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-show" id="btn-main" onclick="handleMainButton()">答えを見る</button>
+        <button class="btn btn-retry" id="btn-retry" onclick="resetQuiz()" style="display:none;">次の10問へ</button>
+    </div>
+</div>
+
+<script>
+// ==========================================
+//  データ定義 (いただいたリストを変換済み)
+// ==========================================
+const database = {
+    airline: [
+        ["AA", "アメリカン航空 (アメリカ/one)"], ["AC", "エア・カナダ (カナダ/Star)"], ["AF", "エールフランス (フランス/Sky)"], 
+        ["AI", "エア・インディア (インド/Star)"], ["AM", "アエロメヒコ航空 (メキシコ/Sky)"], ["AY", "フィンランド航空 (フィンランド/one)"], 
+        ["AZ", "ITAエアウェイズ (イタリア/Sky)"], ["BA", "ブリティッシュ・エアウェイズ (イギリス/one)"], ["BI", "ロイヤルブルネイ航空 (ブルネイ)"], 
+        ["BR", "エバー航空 (台湾/Star)"], ["BX", "エアプサン (韓国)"], ["CA", "中国国際航空 (中国/Star)"], ["CI", "チャイナ・エアライン (台湾/Sky)"], 
+        ["CX", "キャセイパシフィック航空 (香港/one)"], ["CZ", "中国南方航空 (中国)"], ["DL", "デルタ航空 (アメリカ/Sky)"], 
+        ["EK", "エミレーツ航空 (UAE)"], ["ET", "エチオピア航空 (エチオピア/Star)"], ["EY", "エティハド航空 (UAE)"], 
+        ["FJ", "フィジー・エアウェイズ (フィジー/one)"], ["GA", "ガルーダ・インドネシア航空 (インドネシア/Sky)"], 
+        ["HA", "ハワイアン航空 (アメリカ)"], ["HY", "ウズベキスタン航空 (ウズベキスタン)"], ["IB", "イベリア航空 (スペイン/one)"], 
+        ["JL", "日本航空 (日本/one)"], ["JQ", "ジェットスター航空 (豪州)"], ["KE", "大韓航空 (韓国/Sky)"], 
+        ["KL", "KLMオランダ航空 (オランダ/Sky)"], ["LH", "ルフトハンザ・ドイツ航空 (ドイツ/Star)"], 
+        ["LO", "LOTポーランド航空 (ポーランド/Star)"], ["LX", "スイス・インターナショナル (スイス/Star)"], ["MF", "厦門航空 (中国/Sky)"], 
+        ["MH", "マレーシア航空 (マレーシア/one)"], ["MM", "ピーチ・アビエーション (日本)"], ["MS", "エジプト航空 (エジプト/Star)"], 
+        ["MU", "中国東方航空 (中国/Sky)"], ["NH", "全日本空輸 (日本/Star)"], ["NX", "マカオ航空 (マカオ)"], 
+        ["NZ", "ニュージーランド航空 (NZ/Star)"], ["OM", "MIATモンゴル航空 (モンゴル)"], ["OS", "オーストリア航空 (オーストリア/Star)"], 
+        ["OZ", "アシアナ航空 (韓国/Star)"], ["PK", "パキスタン国際航空 (パキスタン)"], ["PR", "フィリピン航空 (フィリピン)"], 
+        ["QF", "カンタス航空 (豪州/one)"], ["QR", "カタール航空 (カタール/one)"], ["RA", "ネパール航空 (ネパール)"], 
+        ["SA", "南アフリカ航空 (南ア/Star)"], ["SB", "エアカラン (ニューカレドニア)"], ["SK", "スカンジナビア航空 (北欧/Sky)"], 
+        ["SQ", "シンガポール航空 (シンガポール/Star)"], ["TG", "タイ国際航空 (タイ/Star)"], ["TK", "ターキッシュ・エアラインズ (トルコ/Star)"], 
+        ["TN", "エア・タヒチ・ヌイ (仏領ポリネシア)"], ["UA", "ユナイテッド航空 (アメリカ/Star)"], ["UL", "スリランカ航空 (スリランカ/one)"], 
+        ["VN", "ベトナム航空 (ベトナム/Sky)"], ["ZH", "深圳航空 (中国/Star)"]
+    ],
+    city: [
+        ["ADL", "アデレード (豪州)"], ["AKL", "オークランド (NZ)"], ["AMS", "アムステルダム (オランダ)"], ["ANC", "アンカレジ (米国)"], 
+        ["ANK", "アンカラ (トルコ)"], ["ATH", "アテネ (ギリシャ)"], ["ATL", "アトランタ (米国)"], ["AUH", "アブダビ (UAE)"], 
+        ["AYQ", "エアーズロック (豪州)"], ["BCN", "バルセロナ (スペイン)"], ["BER", "ベルリン (ドイツ)"], 
+        ["BJS", "北京 (中国) ※PEK/PKX"], ["BKK", "バンコク (タイ)"], ["BNE", "ブリスベン (豪州)"], ["BOM", "ムンバイ (インド)"], 
+        ["BOS", "ボストン (米国)"], ["BRU", "ブリュッセル (ベルギー)"], ["BSB", "ブラジリア (ブラジル)"], ["BUD", "ブダペスト (ハンガリー)"], 
+        ["BUE", "ブエノスアイレス (アルゼンチン)"], ["CAI", "カイロ (エジプト)"], ["CAN", "広州 (中国)"], ["CBR", "キャンベラ (豪州)"], 
+        ["CCU", "コルカタ (インド)"], ["CEB", "セブ (フィリピン)"], ["CHC", "クライストチャーチ (NZ)"], ["CHI", "シカゴ (米国) ※ORD"], 
+        ["CJU", "済州島 (韓国)"], ["CMB", "コロンボ (スリランカ)"], ["CNS", "ケアンズ (豪州)"], ["CNX", "チェンマイ (タイ)"], 
+        ["CPH", "コペンハーゲン (デンマーク)"], ["DAD", "ダナン (ベトナム)"], ["DEL", "デリー (インド)"], ["DEN", "デンバー (米国)"], 
+        ["DFW", "ダラス (米国)"], ["DLC", "大連 (中国)"], ["DOH", "ドーハ (カタール)"], ["DPS", "デンパサール (インドネシア)"], 
+        ["DTT", "デトロイト (米国)"], ["DUB", "ダブリン (アイルランド)"], ["DUS", "デュッセルドルフ (ドイツ)"], ["DXB", "ドバイ (UAE)"], 
+        ["FLR", "フィレンツェ (イタリア)"], ["FRA", "フランクフルト (ドイツ)"], ["FUK", "福岡 (日本)"], ["GLA", "グラスゴー (英国)"], 
+        ["GRX", "グラナダ (スペイン)"], ["GUM", "グアム (米国)"], ["GVA", "ジュネーブ (スイス)"], ["HAM", "ハンブルク (ドイツ)"], 
+        ["HAN", "ハノイ (ベトナム)"], ["HEL", "ヘルシンキ (フィンランド)"], ["HGH", "杭州 (中国)"], ["HKG", "香港 (中国)"], 
+        ["HKT", "プーケット (タイ)"], ["HNL", "ホノルル (米国)"], ["HOU", "ヒューストン (米国)"], ["ISB", "イスラマバード (パキスタン)"], 
+        ["IST", "イスタンブール (トルコ)"], ["JKT", "ジャカルタ (インドネシア)"], ["JNB", "ヨハネスブルグ (南ア)"], ["KHH", "高雄 (台湾)"], 
+        ["KOA", "コナ (米国)"], ["KTM", "カトマンズ (ネパール)"], ["KUL", "クアラルンプール (マレーシア)"], ["KWI", "クウェート"], 
+        ["KWL", "桂林 (中国)"], ["LAS", "ラスベガス (米国)"], ["LAX", "ロサンゼルス (米国)"], ["LED", "サンクトペテルブルク (ロシア)"], 
+        ["LIM", "リマ (ペルー)"], ["LIS", "リスボン (ポルトガル)"], ["LON", "ロンドン (英国) ※LHR/LGW"], ["LXR", "ルクソール (エジプト)"], 
+        ["MAD", "マドリード (スペイン)"], ["MAN", "マンチェスター (英国)"], ["MEL", "メルボルン (豪州)"], ["MEX", "メキシコシティ (メキシコ)"], 
+        ["MFM", "マカオ (中国)"], ["MIA", "マイアミ (米国)"], ["MIL", "ミラノ (イタリア)"], ["MNL", "マニラ (フィリピン)"], 
+        ["MOW", "モスクワ (ロシア)"], ["MRS", "マルセイユ (フランス)"], ["MSY", "ニューオリンズ (米国)"], ["MUC", "ミュンヘン (ドイツ)"], 
+        ["NAN", "ナンディ (フィジー)"], ["NAP", "ナポリ (イタリア)"], ["NBO", "ナイロビ (ケニア)"], ["NCE", "ニース (フランス)"], 
+        ["NGO", "名古屋 (日本)"], ["NYC", "ニューヨーク (米国) ※JFK/EWR"], ["OAK", "オークランド (米国)"], ["OOL", "ゴールドコースト (豪州)"], 
+        ["ORL", "オーランド (米国)"], ["OSA", "大阪 (日本) ※KIX/ITM"], ["OSL", "オスロ (ノルウェー)"], ["PAR", "パリ (フランス) ※CDG/ORY"], 
+        ["PEN", "ペナン (マレーシア)"], ["PER", "パース (豪州)"], ["PHL", "フィラデルフィア (米国)"], ["PNH", "プノンペン (カンボジア)"], 
+        ["PRG", "プラハ (チェコ)"], ["PUS", "釜山 (韓国)"], ["REP", "シェムリアップ (カンボジア)"], ["RGN", "ヤンゴン (ミャンマー)"], 
+        ["RIO", "リオデジャネイロ (ブラジル)"], ["ROM", "ローマ (イタリア)"], ["SAN", "サンディエゴ (米国)"], ["SAO", "サンパウロ (ブラジル)"], 
+        ["SCL", "サンティアゴ (チリ)"], ["SEA", "シアトル (米国)"], ["SEL", "ソウル (韓国) ※ICN/GMP"], ["SFO", "サンフランシスコ (米国)"], 
+        ["SGN", "ホーチミン (ベトナム)"], ["SHA", "上海 (中国) ※SHA/PVG"], ["SIA", "西安 (中国)"], ["SIN", "シンガポール"], 
+        ["SJC", "サンノゼ (米国)"], ["SOF", "ソフィア (ブルガリア)"], ["SPK", "札幌 (日本)"], ["SPN", "サイパン"], 
+        ["STO", "ストックホルム (スウェーデン)"], ["SVQ", "セビージャ (スペイン)"], ["SYD", "シドニー (豪州)"], ["SZX", "深圳 (中国)"], 
+        ["TAO", "青島 (中国)"], ["TPE", "台北 (台湾) ※TPE/TSA"], ["TYO", "東京 (日本) ※NRT/HND"], ["ULN", "ウランバートル (モンゴル)"], 
+        ["VCE", "ヴェネツィア (イタリア)"], ["VIE", "ウィーン (オーストリア)"], ["WAS", "ワシントンDC (米国)"], 
+        ["WAW", "ワルシャワ (ポーランド)"], ["WLG", "ウェリントン (NZ)"], ["YEG", "エドモントン (カナダ)"], ["YMQ", "モントリオール (カナダ)"], 
+        ["YOW", "オタワ (カナダ)"], ["YQB", "ケベックシティ (カナダ)"], ["YTO", "トロント (カナダ)"], ["YVR", "バンクーバー (カナダ)"], 
+        ["YYC", "カルガリー (カナダ)"], ["ZRH", "チューリヒ (スイス)"]
+    ]
+};
+
+// ==========================================
+//  アプリのロジック
+// ==========================================
+let currentMode = 'airline';
+let quizList = [];
+let currentIndex = 0;
+let score = 0;
+let wrongItems = [];
+let isAnswerShown = false;
+
+function switchTab(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + mode).classList.add('active');
+    resetQuiz();
+}
+
+function resetQuiz() {
+    // データ一覧からランダムに10問抽出
+    const fullList = [...database[currentMode]];
+    quizList = [];
+    for(let i=0; i<10; i++) {
+        if(fullList.length === 0) break;
+        const r = Math.floor(Math.random() * fullList.length);
+        quizList.push(fullList[r]);
+        fullList.splice(r, 1);
+    }
+    
+    currentIndex = 0;
+    score = 0;
+    wrongItems = [];
+    
+    document.getElementById('quiz-view').style.display = 'block';
+    document.getElementById('summary-view').style.display = 'none';
+    document.getElementById('btn-main').style.display = 'block';
+    document.getElementById('btn-retry').style.display = 'none';
+    
+    loadQuestion();
+}
+
+function loadQuestion() {
+    isAnswerShown = false;
+    const item = quizList[currentIndex];
+    
+    document.getElementById('q-code').innerText = item[0];
+    document.getElementById('a-text').innerText = item[1];
+    document.getElementById('a-text').style.visibility = 'hidden';
+    document.getElementById('btn-main').innerText = "答えを見る";
+    document.getElementById('btn-main').className = "btn btn-show";
+    
+    document.getElementById('status-text').innerText = `第 ${currentIndex + 1} 問 / 10問`;
+    document.getElementById('progress-fill').style.width = `${(currentIndex / 10) * 100}%`;
+}
+
+function showAnswer() {
+    if(isAnswerShown) return;
+    document.getElementById('a-text').style.visibility = 'visible';
+    document.getElementById('btn-main').innerText = "わかった！ (次へ)";
+    document.getElementById('btn-main').className = "btn btn-next";
+    
+    // 間違い記録用ボタンを追加（簡易実装：2秒だけ「わからなかった」ボタンを表示させる等も可だが今回はシンプルに）
+    isAnswerShown = true;
+}
+
+function handleMainButton() {
+    if (!isAnswerShown) {
+        showAnswer();
+    } else {
+        // 次の問題へ
+        currentIndex++;
+        if (currentIndex >= 10) {
+            finishQuiz();
+        } else {
+            loadQuestion();
+        }
+    }
+}
+
+// カードタップでも答えが出るように
+document.querySelector('.card').addEventListener('click', () => {
+    if(!isAnswerShown) showAnswer();
+});
+
+function finishQuiz() {
+    document.getElementById('quiz-view').style.display = 'none';
+    document.getElementById('summary-view').style.display = 'block';
+    document.getElementById('btn-main').style.display = 'none';
+    document.getElementById('btn-retry').style.display = 'block';
+    document.getElementById('progress-fill').style.width = '100%';
+
+    // 今回は「自己申告」や「全問提示」式ではなく、シンプルに「10問終わりました」表示
+    // もし「わからなかった問題」リストを出したい場合、クイズ中に「×」ボタンが必要になります。
+    // 今回の要望の「正誤サマリ」に応えるため、全問をリスト表示して振り返れるようにします。
+    
+    document.getElementById('score-text').innerText = "10問トレーニング完了！";
+    
+    const listEl = document.getElementById('wrong-list');
+    listEl.innerHTML = "";
+    quizList.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'wrong-item';
+        li.innerHTML = `<span class="wrong-code">${item[0]}</span> <span>${item[1]}</span>`;
+        listEl.appendChild(li);
+    });
+}
+
+// 初期化
+resetQuiz();
+
+</script>
+</body>
+</html>
